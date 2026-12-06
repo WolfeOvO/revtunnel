@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to this project are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-07
+
+### Added
+
+- Reconnect loop with exponential backoff, ceiling, and optional jitter.
+- Optional local proxy probing: tries a candidate list of ports and forwards the
+  first one that answers a real HTTP request.
+- Inline private key support (`auth.keyInline`) with automatic ACL tightening on
+  Windows and `0600` elsewhere.
+- Log file with size-based rotation.
+- `-InstallTask` / `-UninstallTask` for a logon scheduled task.
+- `-DryRun` to print the resolved `ssh` command without connecting.
+- `-Once` for a single attempt, returning the `ssh` exit code.
+- `install.ps1` interactive setup wizard.
+- Dependency-free smoke tests (`tests/smoke.ps1`).
+
+### Notes
+
+- Scripts are ASCII-only by design. Windows PowerShell 5.1 reads `.ps1` files
+  without a BOM using the system ANSI code page, and UTF-8 comment text can break
+  parsing in ways that look like syntax errors.

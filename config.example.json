@@ -1,0 +1,43 @@
+{
+  "remote": {
+    "host": "HOST",
+    "port": 22,
+    "user": "USER"
+  },
+  "forward": {
+    "remotePort": 17890,
+    "bindAddress": "127.0.0.1",
+    "localHost": "127.0.0.1",
+    "localPort": 17890
+  },
+  "auth": {
+    "keyPath": "%USERPROFILE%\\.ssh\\id_ed25519",
+    "keyInline": null
+  },
+  "localProxyProbe": {
+    "enabled": false,
+    "candidates": [17890, 7890, 7891, 7897, 10809, 1080],
+    "probeUrl": "http://www.gstatic.com/generate_204",
+    "timeoutSeconds": 3
+  },
+  "retry": {
+    "initialSeconds": 5,
+    "maxSeconds": 30,
+    "factor": 1.5,
+    "jitter": true
+  },
+  "log": {
+    "path": "revtunnel.log",
+    "maxBytes": 2097152
+  },
+  "ssh": {
+    "executable": "ssh.exe",
+    "extraOptions": [
+      "ServerAliveInterval=15",
+      "ServerAliveCountMax=3",
+      "ExitOnForwardFailure=yes",
+      "ConnectTimeout=10",
+      "StrictHostKeyChecking=accept-new"
+    ]
+  }
+}

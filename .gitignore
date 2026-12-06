@@ -1,0 +1,21 @@
+# Local configuration - never commit this, it may contain a private key
+config.json
+*.local.json
+
+# Logs
+*.log
+*.log.*
+
+# Generated key material
+tests/fixtures/*
+!tests/fixtures/.gitkeep
+
+# Editor / OS noise
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# PowerShell
+*.ps1xml
