@@ -6,6 +6,21 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-07
+
+### Fixed
+
+- `-DryRun` no longer probes for a live local port, so the preview works on a
+  machine where the proxy is not running (it used to loop forever with
+  "No usable local port").
+- `%USERPROFILE%`, `$HOME` and `%APPDATA%` now expand to each other's
+  equivalents on the other platform, and path separators are normalised, so one
+  config file works on Windows and Linux.
+
+### Added
+
+- Regression test: `-DryRun` must finish quickly with proxy probing enabled.
+
 ## [1.0.1] - 2026-12-07
 
 ### Fixed

@@ -49,7 +49,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$script:ToolVersion = '1.0.1'
+$script:ToolVersion = '1.0.2'
 $script:TaskName    = 'revtunnel'
 $script:ScriptDir   = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $script:LogFile     = $null
@@ -122,8 +122,15 @@ function Expand-Template {
     # [regex]::Replace with a MatchEvaluator works on both PowerShell 5.1 and 7.
     $percentEvaluator = [System.Text.RegularExpressions.MatchEvaluator] {
         param($match)
-        $value = [Environment]::GetEnvironmentVariable($match.Groups[1].Value)
-        if ($null -eq $value) { return $match.Value }
+        $name  = $match.Groups[1].Value
+        $value = [Environment]::GetEnvironmentVariable($name)
+
+        # Cross-platform niceties so the same config works on Windows and Unix.
+        if (-not $value -and $name -eq 'USERPROFILE') { $value = $env:HOME }
+        if (-not $value -and $name -eq 'HOME')        { $value = $env:USERPROFILE }
+        if (-not $value -and $name -eq 'APPDATA')     { $value = $env:XDG_CONFIG_HOME }
+
+        if ([string]::IsNullOrEmpty($value)) { return $match.Value }
         return $value
     }
     $result = [regex]::Replace($result, '%([A-Za-z_][A-Za-z0-9_]*)%', $percentEvaluator)
@@ -134,7 +141,13 @@ function Expand-Template {
 function Resolve-FilePath {
     param([string]$Path)
     if ([string]::IsNullOrEmpty($Path)) { return $Path }
+
     $expanded = Expand-Template $Path
+
+    # Configs are written on Windows and may be run on Unix; normalise the
+    # separator for the current platform.
+    if ($env:OS -ne 'Windows_NT') { $expanded = $expanded -replace '\\', '/' }
+
     if ([System.IO.Path]::IsPathRooted($expanded)) { return $expanded }
     return (Join-Path $script:ScriptDir $expanded)
 }
@@ -480,9 +493,22 @@ function Start-Tunnel {
     $keyPath = Resolve-KeyPath $Cfg
     $attempt = 0
 
+    $probeNoteShown = $false
     while ($true) {
         $attempt++
-        $localPort = Resolve-LocalPort $Cfg
+
+        if ($DryRun) {
+            # A preview must not depend on a live local port.
+            $localPort = [int]$Cfg.forward.localPort
+            if ($Cfg.localProxyProbe.enabled -and -not $probeNoteShown) {
+                $probeNoteShown = $true
+                Write-Host 'Note: localProxyProbe is enabled. The preview uses forward.localPort;' -ForegroundColor DarkGray
+                Write-Host '      the real run picks the first candidate that answers.' -ForegroundColor DarkGray
+            }
+        } else {
+            $localPort = Resolve-LocalPort $Cfg
+        }
+
         if (-not $localPort) {
             Write-Log 'No usable local port for the forward target was found.' 'Error'
             if ($SingleAttempt) { return $script:ExitNoProxy }

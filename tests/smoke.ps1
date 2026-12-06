@@ -91,6 +91,25 @@ try {
     Assert-True ($dryOut -match '-R 127\.0\.0\.1:17890:127\.0\.0\.1:17890') '-DryRun builds the -R spec'
     Assert-True ($dryOut -match 'tester@127\.0\.0\.1') '-DryRun builds user@host'
 
+    # 5b. -DryRun must not depend on a live local port (regression: it used to
+    #     probe, find nothing, and loop forever).
+    $probeCfg = [ordered]@{
+        remote  = [ordered]@{ host = '127.0.0.1'; port = 22; user = 'tester' }
+        forward = [ordered]@{ remotePort = 17890; bindAddress = '127.0.0.1'; localHost = '127.0.0.1'; localPort = 19999 }
+        auth    = [ordered]@{ keyPath = $keyFile; keyInline = $null }
+        localProxyProbe = [ordered]@{ enabled = $true; candidates = @(19999); probeUrl = 'http://127.0.0.1/'; timeoutSeconds = 1 }
+        log = [ordered]@{ path = (Join-Path $tempDir 'probe.log'); maxBytes = 1048576 }
+        ssh = [ordered]@{ executable = $sshName; extraOptions = @('ConnectTimeout=5') }
+    }
+    $probePath = Join-Path $tempDir 'probe.json'
+    $probeCfg | ConvertTo-Json -Depth 6 | Set-Content -Path $probePath -Encoding UTF8
+
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $probeOut = & $tunnel -Config $probePath -DryRun *>&1 | Out-String
+    $sw.Stop()
+    Assert-True ($sw.Elapsed.TotalSeconds -lt 20) '-DryRun does not block on proxy probing'
+    Assert-True ($probeOut -match '-R 127\.0\.0\.1:17890:127\.0\.0\.1:19999') '-DryRun falls back to forward.localPort'
+
     # 6. A config without a host must fail with exit code 2.
     $badCfg = [ordered]@{
         remote  = [ordered]@{ host = 'HOST'; port = 22; user = 'tester' }
