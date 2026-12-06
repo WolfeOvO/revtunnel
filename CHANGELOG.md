@@ -6,6 +6,15 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-07
+
+### Fixed
+
+- Inline key files were locked down with read-only rights, so the second start
+  failed with `Access to the path ... is denied`. Permissions are now owner-only
+  **full control** (the Windows equivalent of `0600`), and an existing key file
+  has its ACL repaired before it is overwritten.
+
 ## [1.0.0] - 2026-12-07
 
 ### Added

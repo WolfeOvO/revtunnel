@@ -49,7 +49,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$script:ToolVersion = '1.0.0'
+$script:ToolVersion = '1.0.1'
 $script:TaskName    = 'revtunnel'
 $script:ScriptDir   = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $script:LogFile     = $null
@@ -327,6 +327,42 @@ function Resolve-LocalPort {
 # ----------------------------------------------------------------------------
 # Key handling
 # ----------------------------------------------------------------------------
+function Set-KeyPermissions {
+    param([string]$Path)
+
+    if ($env:OS -eq 'Windows_NT') {
+        $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+        # Owner-only FULL control is the Windows equivalent of chmod 600.
+        # Granting only (R) here would make the file read-only and break the
+        # next write with "Access to the path is denied".
+        & icacls $Path /inheritance:r /grant:r "${me}:(F)" *> $null
+    } else {
+        & chmod 600 $Path 2>$null
+    }
+}
+
+function Write-KeyFile {
+    param([string]$Path, [string]$Body)
+
+    if (Test-Path -LiteralPath $Path) {
+        # Repair permissions left behind by older versions (owner had read-only).
+        try { Set-KeyPermissions -Path $Path } catch { }
+    }
+
+    try {
+        [System.IO.File]::WriteAllText($Path, $Body)
+    } catch [System.UnauthorizedAccessException] {
+        try {
+            Remove-Item -LiteralPath $Path -Force -ErrorAction Stop
+        } catch {
+            throw "Cannot overwrite '$Path'. Another process is using it, or its permissions deny write. Close other tunnel windows and delete the file manually, then start again."
+        }
+        [System.IO.File]::WriteAllText($Path, $Body)
+    }
+
+    Set-KeyPermissions -Path $Path
+}
+
 function Resolve-KeyPath {
     param($Cfg)
 
@@ -341,16 +377,7 @@ function Resolve-KeyPath {
         if (-not $body.EndsWith("`n")) { $body += "`n" }
         $body = $body -replace "`r`n", "`n"
 
-        [System.IO.File]::WriteAllText($target, $body)
-
-        if ($env:OS -eq 'Windows_NT') {
-            try {
-                $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-                icacls $target /inheritance:r /grant:r "${me}:(R)" *> $null
-            } catch { }
-        } else {
-            & chmod 600 $target 2>$null
-        }
+        Write-KeyFile -Path $target -Body $body
 
         Write-Log "Wrote inline key to $target" 'Debug'
         return $target
